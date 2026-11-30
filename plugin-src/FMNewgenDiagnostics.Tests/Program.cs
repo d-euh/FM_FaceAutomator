@@ -1,0 +1,38 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
+using System.Text;
+using FMNewgenDiagnostics;
+
+static void Check(bool valid,string message) { if(!valid) throw new Exception(message); }
+const string session="1234567890abcdef1234567890abcdef";
+var request=new Request { protocol=1,id=session,session=session,player_id=2000000010,created_at=100,expires_at=190 };
+Check(RequestPolicy.Valid(request,session,101),"valid request");
+request.expires_at=double.NaN;Check(!RequestPolicy.Valid(request,session,101),"NaN expiry rejected");
+request.expires_at=190;Check(!RequestPolicy.Valid(request,session,191),"expired request rejected");
+Check(!RequestPolicy.Valid(request,"other",101),"wrong game session rejected");
+Check(RequestPolicy.MatchesPortrait("newgen_2000000010",2000000010),"correct newgen portrait");
+Check(!RequestPolicy.MatchesPortrait("person_2000000010",2000000010),"replacement face rejected");
+Check(!RequestPolicy.MatchesPortrait("newgen_2000000011",2000000010),"different player rejected");
+Check(RequestPolicy.MatchesId((uint)2000000010,2000000010),"native numeric ID accepted");
+Check(!RequestPolicy.MatchesId("2000000010",2000000010),"opaque string ID rejected");
+Check(!RequestPolicy.MatchesId(2000000011L,2000000010),"different queried player rejected");
+
+var pixels=new byte[16*16*4];
+for(var i=0;i<pixels.Length;i+=4) { pixels[i]=(byte)(i/(16*4)); pixels[i+3]=255; }
+var png=Png.Encode(16,16,pixels);
+Check(png.AsSpan(0,8).SequenceEqual(new byte[] { 137,80,78,71,13,10,26,10 }),"PNG signature");
+using var compressed=new MemoryStream();
+for(var i=8;i<png.Length;)
+{
+    var length=BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(i,4));var kind=Encoding.ASCII.GetString(png,i+4,4);
+    uint crc=0xffffffff;
+    for(var j=i+4;j<i+8+length;j++) { crc^=png[j];for(var b=0;b<8;b++) crc=(crc&1)!=0?(crc>>1)^0xedb88320:crc>>1; }
+    Check((crc^0xffffffff)==BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(i+8+length,4)),"PNG chunk CRC");
+    if(kind=="IDAT") compressed.Write(png,i+8,length);
+    i+=length+12;
+}
+compressed.Position=0; using var zip=new ZLibStream(compressed,CompressionMode.Decompress);using var raw=new MemoryStream();zip.CopyTo(raw);
+var rows=raw.ToArray();Check(rows.Length==16*(16*4+1),"PNG scanline length");
+Check(rows[0]==0 && rows[1]==15 && rows[15*65+1]==0,"bottom-up Unity pixels become top-down PNG");
+try { Png.Encode(2048,16,Array.Empty<byte>());throw new Exception("size must fail"); } catch(ArgumentException) { }
+Console.WriteLine("Newgen request identity, expiry, PNG CRC/dimensions/orientation checks passed.");

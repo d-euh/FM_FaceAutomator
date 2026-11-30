@@ -97,7 +97,7 @@ def install_plugin(game, bundle=None):
 
 
 def install_component(game, bundle, filename, folder):
-    game = validate_game(game, builds=REFRESH_BUILDS if filename == "FMFaceRefresh.dll" else (EXPECTED_BUILD,))
+    game = validate_game(game, builds=REFRESH_BUILDS if filename in ("FMFaceRefresh.dll", "FMNewgenDiagnostics.dll") else (EXPECTED_BUILD,))
     bundle = ROOT / "plugins" / folder if bundle is None else Path(bundle)
     source = bundle / filename
     expected = (bundle / "SHA256SUMS").read_text(encoding="ascii").split()[0]

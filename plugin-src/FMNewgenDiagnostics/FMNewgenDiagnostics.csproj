@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
+    <AssemblyName>FMNewgenDiagnostics</AssemblyName><Version>0.1.0</Version><Deterministic>true</Deterministic>
+    <BepInExCoreDir Condition="'$(BepInExCoreDir)' == ''">$(MSBuildThisFileDirectory)../../references/BepInEx/core</BepInExCoreDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="BepInEx.Core"><HintPath>$(BepInExCoreDir)/BepInEx.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="BepInEx.Unity.IL2CPP"><HintPath>$(BepInExCoreDir)/BepInEx.Unity.IL2CPP.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Il2CppInterop.Runtime"><HintPath>$(BepInExCoreDir)/Il2CppInterop.Runtime.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(BepInExCoreDir)/0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Compile Include="../FMFaceRefresh/GameProfiles.cs" Link="GameProfiles.cs" />
+    <Compile Include="../FMFaceRefresh/GameStatePolicy.cs" Link="GameStatePolicy.cs" />
+    <Compile Include="../FMTeamBindings/QueryState.cs" Link="QueryState.cs" />
+    <Compile Include="../FMTeamBindings/BindingObserver.cs" Link="BindingObserver.cs" />
+    <Compile Include="../FMTeamBindings/DynamicNumbers.cs" Link="DynamicNumbers.cs" />
+    <Compile Include="../FMTeamBindings/ValueObservations.cs" Link="ValueObservations.cs" />
+    <Compile Include="../FMTeamBindings/Descriptors.cs" Link="Descriptors.cs" />
+    <Compile Include="../FMFaceRefresh.Diagnostics/Report.cs" Link="Report.cs" />
+  </ItemGroup>
+</Project>

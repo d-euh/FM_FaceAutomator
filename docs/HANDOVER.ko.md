@@ -1,6 +1,6 @@
 # FM Face Automator 개발 인수인계
 
-작성: 2026-11-26, 한국 시간. 코드 확인 기준: `bb287fe`.
+갱신: 2026-12-01, 한국 시간. 코드 확인 기준: 앱 `1.0.2`의 생성선수 외형 진단 추가.
 이 문서는 이전 대화에 접근할 수 없는 다른 계정의 개발자를 위한 현재 상태 요약이다.
 실제 코드·최신 커밋이 이 문서와 다르면 차이를 확인한 뒤 최신 상태를 우선한다.
 
@@ -21,7 +21,7 @@
 ## 2. 사용자 요청과 작업 원칙
 
 - 2026-12-01 사용자 요청: 앞으로 제품 업데이트마다 `1.0.x`를 순차 증가한다.
-  현재 `1.0.1`, 다음은 `1.0.2`. `diagnostics.py:APP_VERSION`을 기준으로 앱/진단/배포 버전을 맞춘다.
+  현재 `1.0.2`, 다음은 `1.0.3`. `diagnostics.py:APP_VERSION`을 기준으로 앱/진단/배포 버전을 맞춘다.
   루트 `AGENTS.md`와 `docs/CHANGELOG.ko.md`에 규칙·내역을 남겼다. 기존 커밋의 버전을 소급 변경하지 않는다.
 
 - 한국어로 간결하게 설명한다. 요청한 일은 가능한 부분부터 끝까지 수행한다.
@@ -45,7 +45,7 @@
 
 | 항목 | 현재 상태 |
 |---|---|
-| 앱 | `v1.0.1`, `diagnostics.py: APP_VERSION` |
+| 앱 | `v1.0.2`, `diagnostics.py: APP_VERSION` |
 | 주 환경 | Windows 10/11 x64, FM27 기준 |
 | 세이브 읽기·팀 분류 | `27.1.0+2505117`, `27.1.1+2511875` |
 | 새로고침 DLL | `FMFaceRefresh.dll` 0.2.4 |
@@ -108,6 +108,22 @@ CLI 로그인 성공과 이미지 생성 도구 이용 가능 여부를 같은 �
   근거의 build는 항상 실제 파일 빌드이며 파서 버전은 `save-squads-v1`이다.
 
 ### 합성·참조 자료·원본 보존
+
+- 2026-12-01 · 앱 1.0.2: 생성선수 외형과 기본 3D 얼굴을 확인하는 별도 FMNewgenDiagnostics.dll 0.1.0을 추가했다.
+  `install_newgen_diagnostics.bat` / `export_newgen_diagnostics.bat` 및 설치본 FMFaceTools의 동명 옵션으로 실행한다.
+  `newgen_diagnostics.py`가 신선한 단일 세션·요청·선수 ID·읽기 전용 상태·PNG 체크섬을 검증하고 고유 폴더로 내보낸다.
+  원본 코드와 배포에 포함된 DLL은 준비되어 있으며 Windows 설치 EXE는 이 환경에서 새로 빌드하지 않았다.
+  게임에 표시된 `newgen_<ID>`와 조회 `UniqueId`가 일치한 경우에만 외형 값을 보고한다.
+  기본 얼굴 텍스처와 현재 스키마에 존재하는 외형 값만 읽는다. 숫자 값 의미·인종·외모를 임의 추정하지 않는다.
+  기존 read-group/TypedValue/DynamicNumber/descriptor/게임 상태 검사 코드를 소스 링크로 재사용한다.
+  FMTeamBindings.dll을 재설치하거나 현재 앱 팀 판정에 되돌리지 않는다. FMFaceRefresh.dll 0.2.4도 변경하지 않았다.
+  진단 대상 두 빌드는 기존 GameProfiles의 정확한 해시 조합으로 제한하고 런타임 API 서명도 확인한다.
+  새 진단의 실제 Windows 외형/텍스처 수집 성공은 아직 미확인이다. 사용자가 기본 얼굴의 생성선수 한 명으로
+  테스트하고 `newgen-diagnostic.json`, `newgen-portrait.png` 및 가능하면 화면 캡처를 전달해야 한다.
+  자동 생성에 이 자료를 사용하거나 기존 생성선수 보류 규칙을 바꾸는 작업은 아직 하지 않았다.
+  새로고침·세이브 읽기·실존 선수 신원 매칭의 동작도 변경하지 않았다. 상세: `plugins/FMNewgenDiagnostics/README.md`.
+  Linux DLL 빌드(경고 0개), 새 ID/요청/PNG 검사, 기존 팀 바인딩·새로고침 C# 회귀 검사,
+  Tk GUI 포함 Python 전체 492개 테스트가 통과했다. 실제 Windows 설치본 빌드/실게임 성공으로 확대하지 않는다.
 
 - 2026-11-26: 사용자 요청으로 Gemini API CLI 선택 연결을 추가했다. 자세한 설치·제한은 [GEMINI.ko.md](GEMINI.ko.md).
   `gemini_cli.py`가 CLI 인증 설정·이름 JSON·두 참조의 이미지 요청·복구 영수증을 담당한다.

@@ -14,6 +14,8 @@ MANIFEST = 'release-manifest.json'
 LAUNCHERS = {
     'install_live_refresh.bat': '--install-refresh',
     'export_diagnostics.bat': '--export-diagnostics',
+    'install_newgen_diagnostics.bat': '--install-newgen-diagnostics',
+    'export_newgen_diagnostics.bat': '--export-newgen-diagnostics',
     'update_windows.bat': '--update',
 }
 ROOT_FILES = {'FMFaceAutomator.exe', 'FMFaceTools.exe', 'QUICK_START.ko.md', *LAUNCHERS}
@@ -24,7 +26,7 @@ REQUIRED = {
     '_internal/fonts/venus rising rg.ttf',
     '_internal/fonts/README.md',
 }
-for folder, dll in (('FMFaceRefresh', 'FMFaceRefresh.dll'),
+for folder, dll in (('FMFaceRefresh', 'FMFaceRefresh.dll'), ('FMNewgenDiagnostics', 'FMNewgenDiagnostics.dll'),
                     ('FMFaceRefreshDiagnostics', 'FMFaceRefresh.Diagnostics.dll')):
     REQUIRED.update({f'_internal/plugins/{folder}/{dll}', f'_internal/plugins/{folder}/SHA256SUMS'})
 

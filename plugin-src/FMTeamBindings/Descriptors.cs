@@ -10,7 +10,7 @@ public static class Descriptors
     private const BindingFlags Static = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly;
     public static readonly string[] References = {
         "FM.UI.TeamReference", "FM.UI.TeamSquadReference", "FM.UI.PersonReference",
-        "FM.UI.ClubReference", "FM.UI.SquadOverviewPlayerReference"
+        "FM.UI.ClubReference", "FM.UI.SquadOverviewPlayerReference", "FM.UI.NewgenAppearanceDescriptionReference"
     };
     public static readonly string[] SupportingTypes = {
         "FM.UI.DatabaseRecordReference", "FM.UI.DatabaseTableType",

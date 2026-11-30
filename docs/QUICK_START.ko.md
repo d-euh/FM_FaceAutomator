@@ -1,9 +1,9 @@
-# FM Face Automator v1.0.1 — 설치·업데이트 안내
+# FM Face Automator v1.0.2 — 설치·업데이트 안내
 
 ## 처음 설치
 
-1. `FMFaceAutomator-v1.0.1-windows-x64.zip`을 내려받아 **압축을 완전히 풉니다.**
-   ZIP에는 **`FMFaceAutomator-Setup-v1.0.1.exe`와 `README.txt`**만 들어갑니다.
+1. `FMFaceAutomator-v1.0.2-windows-x64.zip`을 내려받아 **압축을 완전히 풉니다.**
+   ZIP에는 **`FMFaceAutomator-Setup-v1.0.2.exe`와 `README.txt`**만 들어갑니다.
    README를 읽고 Setup EXE를 실행합니다. 쓰기 가능한 전용 설치 폴더를 선택하세요.
    새 설치 기본값은 `%LOCALAPPDATA%\Programs\FMFaceAutomator`입니다.
    일반적으로 C드라이브의 사용자 AppData 아래이며 D: 등 다른 위치로 변경할 수 있습니다.
@@ -80,6 +80,21 @@ Setup으로 설치한 앱은 Windows의 설치된 앱이나 시작 메뉴에서 
 
 ## 문제 확인
 
+### 생성선수 외형 진단
+
+현재는 자동 생성에 연결하기 전 실게임 검증 단계입니다. AI 호출이나 기존 페이스팩 변경은 하지 않습니다.
+
+1. 앱 파일을 업데이트한 뒤 FM27을 완전히 종료하고 `install_newgen_diagnostics.bat`를 실행합니다.
+2. FM27을 실행하고 **기본 3D 얼굴이 보이는 생성선수 한 명의 전체 프로필**을 엽니다.
+3. `export_newgen_diagnostics.bat`를 실행하고 그 선수의 숫자 ID를 입력합니다.
+4. 자동으로 열린 `diagnostics/newgen-*` 폴더의 `newgen-diagnostic.json`,
+   `newgen-portrait.png`(있는 경우)를 함께 전달합니다. 일부 실패한 JSON도 전달해 주세요.
+
+기존 사진을 삭제하거나 config.xml을 바꿀 필요는 없습니다. 사진이 적용되지 않은 다른 생성선수를 선택하세요.
+PowerShell에서는 파일명 앞에 `.\`를 붙입니다. [상세 절차와 검증 한계](../plugins/FMNewgenDiagnostics/README.md).
+
+### 일반 문제
+
 - 경로가 비어 있으면 폴더 · 연결에서 직접 선택하고 저장합니다.
 - Codex 실행 파일이 없거나 로그인되지 않았다면 Codex 설치와 ChatGPT 로그인을 확인합니다.
 - 지원 세이브의 팀 구분이 보류되면 진단의 세이브 해석·등록 팀·구단 관계 오류를 확인합니다.
@@ -104,7 +119,7 @@ Windows x64의 64비트 Python 3.12 이상에서 `setup_windows.bat`를 실행�
 개발자 PC에 **Inno Setup 6.3 이상**(https://jrsoftware.org/isdl.php)을 설치하고 `build_windows.bat`를 실행합니다.
 컴파일러를 못 찾으면 `build_windows.bat --iscc "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"`로 지정합니다.
 빌드는 매번 임시 위치에서 수행하고 두 실행 파일의 아이콘·시작과 필수 배포 파일을 검사한 뒤 설치 EXE를 만듭니다.
-성공 결과는 **`dist\FMFaceAutomator-v1.0.1-windows-x64.zip`**이며 설치 EXE와 README.txt만 포함합니다.
-`--portable` 옵션은 Inno Setup 없이 **`dist\FMFaceAutomator-Portable-v1.0.1-windows-x64.zip`**을 만듭니다.
+성공 결과는 **`dist\FMFaceAutomator-v1.0.2-windows-x64.zip`**이며 설치 EXE와 README.txt만 포함합니다.
+`--portable` 옵션은 Inno Setup 없이 **`dist\FMFaceAutomator-Portable-v1.0.2-windows-x64.zip`**을 만듭니다.
 기존 `dist\FMFaceAutomator`와 그 안의 사용자 데이터는 변경하지 않습니다.
 새 ZIP에는 사용자 설정·작업 기록·개인 자료를 넣지 않습니다.
