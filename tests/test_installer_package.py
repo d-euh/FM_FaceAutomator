@@ -32,8 +32,10 @@ class InstallerPackageTests(unittest.TestCase):
         readme = Path(next(arg.split('=', 1)[1] for arg in command if arg.startswith('/DFFAReadme=')))
         self.assertTrue(readme.read_bytes().startswith(b'\xef\xbb\xbf'))
         self.assertTrue(Path(command[-1]).read_bytes().startswith(b'\xef\xbb\xbf'))
-        self.assertIn('/DFFAVersionInfo=1.0.0.0', command)
-        (output / 'FMFaceAutomator-Setup-v1.0.exe').write_bytes(b'MZ mock setup')
+        version = next(arg.split('=', 1)[1] for arg in command if arg.startswith('/DAppVersion='))
+        expected = version + '.0' * (3 - version.count('.'))
+        self.assertIn('/DFFAVersionInfo=' + expected, command)
+        (output / f'FMFaceAutomator-Setup-v{version}.exe').write_bytes(b'MZ mock setup')
 
     def test_distribution_zip_contains_exactly_setup_and_korean_readme(self):
         (self.bundle / 'config.json').write_text('private settings')
@@ -50,6 +52,8 @@ class InstallerPackageTests(unittest.TestCase):
             self.assertIn('26620374', text)
             self.assertIn('기존 사용자 업데이트', text)
             self.assertIn('설정·작업 기록·페이스팩', text)
+            self.assertIn('FM Face Automator v1.0', text)
+            self.assertNotIn('{APP_VERSION}', text)
             self.assertNotIn('private settings', text)
 
     def test_install_and_backup_lists_include_only_verified_program_files(self):

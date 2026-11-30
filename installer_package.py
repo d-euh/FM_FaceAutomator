@@ -62,7 +62,7 @@ def create_installer_archive(bundle, destination, *, root, version, compiler, ru
     with tempfile.TemporaryDirectory(prefix='installer-', dir=Path(bundle).parent) as temporary:
         stage = Path(temporary)
         files, backup = write_includes(bundle, stage)
-        readme = (root / 'docs' / 'DISTRIBUTION_README.txt').read_text(encoding='utf-8-sig')
+        readme = (root / 'docs' / 'DISTRIBUTION_README.txt').read_text(encoding='utf-8-sig').replace('{APP_VERSION}', version)
         readme_file = stage / 'README.txt'
         readme_file.write_bytes(readme.replace('\n', '\r\n').encode('utf-8-sig'))
         script = stage / 'setup.iss'

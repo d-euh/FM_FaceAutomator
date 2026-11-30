@@ -20,6 +20,10 @@
 
 ## 2. 사용자 요청과 작업 원칙
 
+- 2026-12-01 사용자 요청: 앞으로 제품 업데이트마다 `1.0.x`를 순차 증가한다.
+  현재 `1.0.1`, 다음은 `1.0.2`. `diagnostics.py:APP_VERSION`을 기준으로 앱/진단/배포 버전을 맞춘다.
+  루트 `AGENTS.md`와 `docs/CHANGELOG.ko.md`에 규칙·내역을 남겼다. 기존 커밋의 버전을 소급 변경하지 않는다.
+
 - 한국어로 간결하게 설명한다. 요청한 일은 가능한 부분부터 끝까지 수행한다.
 - 코드를 바꾸는 작업은 검증 후 GitHub에 푸시하고 결과·검증 범위·남은 한계를 보고한다.
   기존 작업은 로컬 `work` 브랜치에서 `git push origin HEAD:refs/heads/main`으로 반영했다.
@@ -41,7 +45,7 @@
 
 | 항목 | 현재 상태 |
 |---|---|
-| 앱 | `v1.0`, `diagnostics.py: APP_VERSION` |
+| 앱 | `v1.0.1`, `diagnostics.py: APP_VERSION` |
 | 주 환경 | Windows 10/11 x64, FM27 기준 |
 | 세이브 읽기·팀 분류 | `27.1.0+2505117`, `27.1.1+2511875` |
 | 새로고침 DLL | `FMFaceRefresh.dll` 0.2.4 |
@@ -281,7 +285,8 @@ CLI 로그인 성공과 이미지 생성 도구 이용 가능 여부를 같은 �
   실제 EXE가 최신 client profile을 아는지와 자동/수동 polling 여부를 먼저 본다.
 - 예전 client 코드와 최신 client에 동일 사용자 session을 넣은 재현에서 전자는 연결 대기,
   후자는 연결됨이었다. 사용자 EXE가 구형이었다고 단정한 것은 아니며 당시 보고서에는 실행 경로/기능 버전이 없다.
-- 앱 배지 v1.0은 여러 패치에서 유지됐다. v1.0 표시만으로 최신 코드라고 판단할 수 없다.
+- 과거 앱 배지 v1.0은 여러 패치에서 유지됐다. 앞으로는 업데이트마다 1.0.x를 올린다.
+  이미 설치된 EXE의 배지는 소스 업데이트만으로 바뀌지 않으므로 새 설치본의 실제 실행 경로도 확인한다.
 - 최초 설정 재현은 앱 종료 후 config.json을 백업 이름으로 바꾸면 된다.
   전체 기준/작업 초기화는 해당 state/workspaces까지 백업해야 한다. 원본 사진/페이스팩을 지우지 않는다.
 - config.json의 state_dir/workspaces가 사용자 지정 절대 경로일 수 있다.
@@ -315,9 +320,9 @@ build_windows.bat
 build_windows.bat --iscc "C:\Program Files (x86)\Inno Setup 7\ISCC.exe"
 ```
 
-- 출력: `dist\FMFaceAutomator-v1.0-windows-x64.zip`.
-- 내부: `FMFaceAutomator-Setup-v1.0.exe`, `README.txt`.
-- 별도 포터블: `build_windows.bat --portable` → `dist\FMFaceAutomator-Portable-v1.0-windows-x64.zip`.
+- 출력: `dist\FMFaceAutomator-v1.0.1-windows-x64.zip`.
+- 내부: `FMFaceAutomator-Setup-v1.0.1.exe`, `README.txt`.
+- 별도 포터블: `build_windows.bat --portable` → `dist\FMFaceAutomator-Portable-v1.0.1-windows-x64.zip`.
 - 설치 EXE는 프로그램을 인터넷에서 다운로드하지 않는다. 번들 파일을 설치 폴더에 푼다.
   Codex, 사진·키트, BepInEx는 별도 준비한다.
 - `dist\FMFaceAutomator`에 있던 옛 EXE를 빌드가 갱신해 주지 않는다.

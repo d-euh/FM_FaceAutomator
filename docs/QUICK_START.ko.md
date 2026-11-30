@@ -1,9 +1,9 @@
-# FM Face Automator v1.0 — 설치·업데이트 안내
+# FM Face Automator v1.0.1 — 설치·업데이트 안내
 
 ## 처음 설치
 
-1. `FMFaceAutomator-v1.0-windows-x64.zip`을 내려받아 **압축을 완전히 풉니다.**
-   ZIP에는 **`FMFaceAutomator-Setup-v1.0.exe`와 `README.txt`**만 들어갑니다.
+1. `FMFaceAutomator-v1.0.1-windows-x64.zip`을 내려받아 **압축을 완전히 풉니다.**
+   ZIP에는 **`FMFaceAutomator-Setup-v1.0.1.exe`와 `README.txt`**만 들어갑니다.
    README를 읽고 Setup EXE를 실행합니다. 쓰기 가능한 전용 설치 폴더를 선택하세요.
    새 설치 기본값은 `%LOCALAPPDATA%\Programs\FMFaceAutomator`입니다.
    일반적으로 C드라이브의 사용자 AppData 아래이며 D: 등 다른 위치로 변경할 수 있습니다.
@@ -104,7 +104,7 @@ Windows x64의 64비트 Python 3.12 이상에서 `setup_windows.bat`를 실행�
 개발자 PC에 **Inno Setup 6.3 이상**(https://jrsoftware.org/isdl.php)을 설치하고 `build_windows.bat`를 실행합니다.
 컴파일러를 못 찾으면 `build_windows.bat --iscc "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"`로 지정합니다.
 빌드는 매번 임시 위치에서 수행하고 두 실행 파일의 아이콘·시작과 필수 배포 파일을 검사한 뒤 설치 EXE를 만듭니다.
-성공 결과는 **`dist\FMFaceAutomator-v1.0-windows-x64.zip`**이며 설치 EXE와 README.txt만 포함합니다.
-`--portable` 옵션은 Inno Setup 없이 **`dist\FMFaceAutomator-Portable-v1.0-windows-x64.zip`**을 만듭니다.
+성공 결과는 **`dist\FMFaceAutomator-v1.0.1-windows-x64.zip`**이며 설치 EXE와 README.txt만 포함합니다.
+`--portable` 옵션은 Inno Setup 없이 **`dist\FMFaceAutomator-Portable-v1.0.1-windows-x64.zip`**을 만듭니다.
 기존 `dist\FMFaceAutomator`와 그 안의 사용자 데이터는 변경하지 않습니다.
 새 ZIP에는 사용자 설정·작업 기록·개인 자료를 넣지 않습니다.

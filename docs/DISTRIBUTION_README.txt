@@ -1,4 +1,4 @@
-FM Face Automator v1.0
+FM Face Automator v{APP_VERSION}
 사용 준비 · 설치 방법 및 주의사항 · 프로그램 사용법
 
 FM27에서 이적한 선수의 유니폼을 바꾼 페이스온을 만드는 독립형 프로그램입니다.
@@ -7,7 +7,7 @@ FM27에서 이적한 선수의 유니폼을 바꾼 페이스온을 만드는 독
 FM Newgen Face Studio를 설치하거나 연결할 필요는 없습니다.
 
 압축파일 구성
-  FMFaceAutomator-Setup-v1.0.exe : 설치 프로그램
+  FMFaceAutomator-Setup-v{APP_VERSION}.exe : 설치 프로그램
   README.txt                   : 이 안내문
 
 
@@ -47,7 +47,7 @@ FM Newgen Face Studio를 설치하거나 연결할 필요는 없습니다.
 2. 설치방법
 
 [처음 설치]
-1) ZIP을 완전히 풀고 FMFaceAutomator-Setup-v1.0.exe를 실행합니다.
+1) ZIP을 완전히 풀고 FMFaceAutomator-Setup-v{APP_VERSION}.exe를 실행합니다.
 2) 설치 경로를 확인하고 설치를 진행합니다.
    새 설치 기본값은 %LOCALAPPDATA%\Programs\FMFaceAutomator입니다.
    다른 위치로 바꿔도 되며, 쓰기 가능한 전용 폴더를 선택하세요.
