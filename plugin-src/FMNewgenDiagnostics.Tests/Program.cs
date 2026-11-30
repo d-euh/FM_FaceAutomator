@@ -16,6 +16,23 @@ Check(!RequestPolicy.MatchesPortrait("newgen_2000000011",2000000010),"different 
 Check(RequestPolicy.MatchesId((uint)2000000010,2000000010),"native numeric ID accepted");
 Check(!RequestPolicy.MatchesId("2000000010",2000000010),"opaque string ID rejected");
 Check(!RequestPolicy.MatchesId(2000000011L,2000000010),"different queried player rejected");
+Check(RequestPolicy.RetryableScreen("person_image_missing"),"wait for a loading portrait");
+Check(!RequestPolicy.RetryableScreen("ui_tree_limit"),"a deterministic traversal failure must not wait 90 seconds");
+
+var root=new FakeElement();var header=new FakeElement { name="ReportHeader" };root.Children.Add(header);
+var tail=new FakeElement();root.Children.Add(tail);
+for(var i=0;i<130;i++) { var branch=new FakeElement();tail.Children.Add(branch);for(var j=0;j<100;j++) branch.Children.Add(new()); }
+FakeElement.HierarchyReads=0;
+Check(Api.Elements(root).First(e=>Api.Get(e,"name") as string=="ReportHeader")==header,"find header before 13000 unrelated nodes");
+Check(FakeElement.HierarchyReads==1,"finding a header must not read its descendants or the unrelated tail");
+try { Api.Elements(root).Count();throw new Exception("traversal limit must remain"); }
+catch(InvalidOperationException e) { Check(e.Message=="ui_tree_limit","preserve the bounded fallback traversal"); }
+var hidden=new FakeElement { name="ReportHeader",Shown=false };hidden.Children.Add(tail);
+root.Children.Clear();root.Children.Add(hidden);root.Children.Add(header);
+FakeElement.HierarchyReads=0;
+Check(Api.Elements(root,e=>Api.Get(e,"name") as string!="ReportHeader" || Api.Visible(e))
+    .First(e=>Api.Get(e,"name") as string=="ReportHeader" && Api.Visible(e))==header,"skip hidden cached headers");
+Check(FakeElement.HierarchyReads==1,"do not traverse descendants of a hidden cached header");
 
 var pixels=new byte[16*16*4];
 for(var i=0;i<pixels.Length;i+=4) { pixels[i]=(byte)(i/(16*4)); pixels[i+3]=255; }
@@ -35,4 +52,4 @@ compressed.Position=0; using var zip=new ZLibStream(compressed,CompressionMode.D
 var rows=raw.ToArray();Check(rows.Length==16*(16*4+1),"PNG scanline length");
 Check(rows[0]==0 && rows[1]==15 && rows[15*65+1]==0,"bottom-up Unity pixels become top-down PNG");
 try { Png.Encode(2048,16,Array.Empty<byte>());throw new Exception("size must fail"); } catch(ArgumentException) { }
-Console.WriteLine("Newgen request identity, expiry, PNG CRC/dimensions/orientation checks passed.");
+Console.WriteLine("Newgen identity/expiry, lazy/pruned UI traversal with 13000 unrelated nodes, fail-fast policy and PNG checks passed.");

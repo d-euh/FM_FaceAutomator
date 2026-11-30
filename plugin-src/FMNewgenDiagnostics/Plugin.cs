@@ -11,7 +11,7 @@ using FMTeamBindings;
 
 namespace FMNewgenDiagnostics;
 
-[BepInPlugin("io.github.d_euh.fmface.newgendiagnostics","FM Newgen Appearance Diagnostics","0.1.0")]
+[BepInPlugin("io.github.d_euh.fmface.newgendiagnostics","FM Newgen Appearance Diagnostics","0.1.1")]
 public sealed class Plugin : BasePlugin
 {
     private static Plugin? instance;
@@ -63,7 +63,7 @@ public sealed class Plugin : BasePlugin
     private void Status()
     {
         Json(Path.Combine(SessionDir,"status.json"),new { protocol=1,kind="fm_newgen_diagnostics_session",session,
-            pid=Environment.ProcessId,profile,plugin_version="0.1.0",heartbeat=Now,available=ready,reason,
+            pid=Environment.ProcessId,profile,plugin_version="0.1.1",heartbeat=Now,available=ready,reason,
             request_id=active?.id }); lastStatus=clock.Elapsed.TotalSeconds;
     }
     private void Pulse()
@@ -84,6 +84,7 @@ public sealed class Plugin : BasePlugin
         {
             var cause=e.GetBaseException();
             failure=new { stage=probe?.Stage,exception=cause.GetType().Name,
+                code=cause.Message is "ui_tree_limit" or "ui_child_limit" ? cause.Message : null,
                 member=cause is MissingMemberException ? cause.Message[..Math.Min(256,cause.Message.Length)] : null };
             try { Finish("failed","probe_error:"+e.GetBaseException().GetType().Name); }
             catch { ready=false;reason="report_write_failed"; }
@@ -110,7 +111,7 @@ public sealed class Plugin : BasePlugin
         var request=active!;
         (object Header,object Image,string Address) screen;
         try { screen=Probe.Screen(request.player_id); }
-        catch(InvalidOperationException e) { reason=e.Message;return; }
+        catch(InvalidOperationException e) when(RequestPolicy.RetryableScreen(e.Message)) { reason=e.Message;return; }
         if(schema is null)
         {
             var type=Api.Type("FM.UI.NewgenAppearanceDescriptionReference");
@@ -158,7 +159,7 @@ public sealed class Plugin : BasePlugin
         var directory=Path.Combine(SessionDir,"results",request.id);
         if(png is not null) Write(Path.Combine(directory,"newgen-portrait.png"),png);
         var report=new { kind="fm_newgen_appearance_diagnostic",schema_version=1,protocol=1,id=request.id,session,profile,
-            plugin_version="0.1.0",player_id=request.player_id,status,reason=result,completed_at=Now,
+            plugin_version="0.1.1",player_id=request.player_id,status,reason=result,completed_at=Now,
             gameplay_state_modified=false,save_files_modified=false,facepack_modified=false,ai_called=false,
             identity_verified=values is not null,portrait_address=screen?.Address,
             portrait_file=png is null ? null : "newgen-portrait.png",
@@ -176,7 +177,7 @@ public sealed class Plugin : BasePlugin
         var result=new Dictionary<string,object>();
         foreach(var name in new[] { "FM.UI.NewgenAppearanceDescriptionReference","SI.Bindable.BindingRemapper",
             "SI.Bindable.IBindableComponent","SI.Bindable.IReadOnlyNode","SI.UI.Image",
-            "UnityEngine.UIElements.UIDocument","UnityEngine.UIElements.VisualElement" })
+            "UnityEngine.UIElements.UIDocument","UnityEngine.UIElements.VisualElement","UnityEngine.UIElements.UQueryExtensions" })
         { try { result[name]=Descriptors.Shape(Api.Type(name)); } catch(Exception e) { result[name]=e.GetBaseException().GetType().Name; } }
         return result;
     }

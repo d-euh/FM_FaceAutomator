@@ -3,5 +3,6 @@
   <ItemGroup>
     <Compile Include="../FMNewgenDiagnostics/RequestPolicy.cs" Link="RequestPolicy.cs" />
     <Compile Include="../FMNewgenDiagnostics/Png.cs" Link="Png.cs" />
+    <Compile Include="../FMNewgenDiagnostics/Reflection.cs" Link="Reflection.cs" />
   </ItemGroup>
 </Project>

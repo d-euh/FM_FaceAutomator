@@ -21,7 +21,7 @@ class NewgenDiagnosticsTests(unittest.TestCase):
         self.session = 'a' * 32
         self.directory = self.bridge / 'sessions' / ('21-' + self.session)
         self.status = dict(kind='fm_newgen_diagnostics_session', protocol=1, session=self.session,
-                           pid=21, profile=PROFILE, plugin_version='0.1.0', heartbeat=100, available=True)
+                           pid=21, profile=PROFILE, plugin_version=diag.PLUGIN_VERSION, heartbeat=100, available=True)
         write_json(self.directory / 'status.json', self.status)
         output = io.BytesIO()
         Image.new('RGBA', (32, 32), (12, 34, 56, 255)).save(output, 'PNG')
@@ -96,6 +96,12 @@ class NewgenDiagnosticsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, '기존 진단'):
             diag.capture(2000000010, target, root=self.bridge)
         self.assertEqual((target / 'keep.txt').read_text(), 'keep')
+        self.assertFalse((self.bridge / 'requests').exists())
+
+    def test_old_diagnostic_dll_requires_reinstallation_without_sending_request(self):
+        write_json(self.directory / 'status.json', dict(self.status, plugin_version='0.1.0'))
+        with self.assertRaisesRegex(ValueError, 'install_newgen_diagnostics.bat'):
+            diag.capture(2000000010, self.root / 'export', root=self.bridge, clock=lambda: 100)
         self.assertFalse((self.bridge / 'requests').exists())
 
     def test_installer_preserves_refresh_and_refuses_running_game_or_bad_checksum(self):

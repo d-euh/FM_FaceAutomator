@@ -14,6 +14,8 @@ public sealed class Request
 }
 public static class RequestPolicy
 {
+    public static bool RetryableScreen(string reason) => reason is "open_one_full_player_overview" or "person_picture_missing"
+        or "person_image_missing" or "default_newgen_face_required" or "portrait_player_id_mismatch";
     public static bool Valid(Request request,string session,double now) => request.protocol==1 && request.session==session
         && Regex.IsMatch(request.id,"^[a-f0-9]{32}$") && request.player_id>0 && request.player_id<=uint.MaxValue
         && double.IsFinite(request.created_at) && double.IsFinite(request.expires_at)

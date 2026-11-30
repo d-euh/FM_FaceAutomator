@@ -26,7 +26,8 @@ internal sealed class Probe
         {
             var root=Api.Get(document,"rootVisualElement");
             if(root is null) continue;
-            foreach(var header in Api.Elements(root).Where(e => Api.Get(e,"name") as string=="ReportHeader"))
+            var header=Api.Named(root,"ReportHeader");
+            if(header is not null)
             {
                 var rect=Api.Get(header,"worldBound")!;
                 if(Convert.ToSingle(Api.Get(rect,"width"))>=800 && Convert.ToSingle(Api.Get(rect,"height"))>0
@@ -34,9 +35,8 @@ internal sealed class Probe
             }
         }
         if(headers.Count!=1) throw new InvalidOperationException("open_one_full_player_overview");
-        var elements=Api.Elements(headers[0]);
-        var picture=Api.Named(elements,"PersonPicture") ?? throw new InvalidOperationException("person_picture_missing");
-        var image=Api.Cast(Api.Named(Api.Elements(picture),"PersonImage"),Api.Type("SI.UI.Image"))
+        var picture=Api.Named(headers[0],"PersonPicture") ?? throw new InvalidOperationException("person_picture_missing");
+        var image=Api.Cast(Api.Named(picture,"PersonImage"),Api.Type("SI.UI.Image"))
             ?? throw new InvalidOperationException("person_image_missing");
         var address=Api.Get(image,"m_imageAddressableID") as string
             ?? throw new InvalidOperationException("portrait_address_not_string");

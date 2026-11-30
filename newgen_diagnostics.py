@@ -17,6 +17,7 @@ from live_refresh import PROFILES, read_json, write_json
 
 KIND = 'fm_newgen_appearance_diagnostic'
 PLUGIN = 'FMNewgenDiagnostics'
+PLUGIN_VERSION = '0.1.1'
 
 
 def install(game, bundle):
@@ -57,7 +58,9 @@ def connection(root, now):
     if not sessions:
         raise ValueError('생성선수 진단 플러그인 연결이 없습니다. 설치 후 FM27을 실행하세요.')
     path, value = sessions[0]
-    if value.get('plugin_version') != '0.1.0' or value.get('available') is not True:
+    if value.get('plugin_version') != PLUGIN_VERSION:
+        raise ValueError('생성선수 진단 DLL 업데이트 필요 · 게임을 종료하고 install_newgen_diagnostics.bat를 다시 실행하세요.')
+    if value.get('available') is not True:
         raise ValueError('생성선수 진단 플러그인 사용 불가: ' + str(value.get('reason', '버전 확인 필요')))
     if value.get('request_id'):
         raise ValueError('이미 생성선수 진단이 진행 중입니다. 이전 요청이 끝난 뒤 다시 실행하세요.')

@@ -43,22 +43,41 @@ internal static class Api
             ?? throw new InvalidOperationException("object_array_unavailable");
         foreach (var item in array) { var cast = Cast(item, type); if (cast is not null) yield return cast; }
     }
-    internal static List<object> Elements(object root)
+    internal static IEnumerable<object> Elements(object root, Func<object,bool>? descend=null)
     {
-        var result = new List<object>(); var stack = new Stack<object>(); stack.Push(root);
+        var visited=0; var stack = new Stack<object>(); stack.Push(root);
         while (stack.Count > 0)
         {
-            if (result.Count >= 12000) throw new InvalidOperationException("ui_tree_limit");
-            var item = stack.Pop(); result.Add(item);
+            if (++visited > 12000) throw new InvalidOperationException("ui_tree_limit");
+            var item = stack.Pop();
+            yield return item; // A matched header/portrait stops before unrelated UI descendants are read.
+            if(descend is not null && !descend(item)) continue;
             var hierarchy = Get(item, "hierarchy")!;
             var count = Convert.ToInt32(Get(hierarchy, "childCount"));
             if (count < 0 || count > 12000) throw new InvalidOperationException("ui_child_limit");
             for (var i = count - 1; i >= 0; i--)
                 stack.Push(Method(hierarchy.GetType(), "ElementAt", false, "System.Int32").Invoke(hierarchy, new object[] { i })!);
         }
-        return result;
     }
-    internal static object? Named(IEnumerable<object> elements, string name) => elements.FirstOrDefault(e => Get(e, "name") as string == name);
+    internal static bool Visible(object element)
+    {
+        var rect=Get(element,"worldBound")!;
+        return Convert.ToSingle(Get(rect,"width"))>0 && Convert.ToSingle(Get(rect,"height"))>0;
+    }
+    private static MethodInfo? query;
+    internal static object? Named(object root, string name)
+    {
+        var visual=Type("UnityEngine.UIElements.VisualElement");
+        query ??= Type("UnityEngine.UIElements.UQueryExtensions").GetMethods(BindingFlags.Public|BindingFlags.Static)
+            .Single(m=>m.Name=="Q" && m.IsGenericMethodDefinition && m.GetGenericArguments().Length==1
+                && m.ReturnType.IsGenericParameter && m.GetParameters().Select(p=>p.ParameterType.FullName)
+                    .SequenceEqual(new[] { visual.FullName!,"System.String","System.String" })).MakeGenericMethod(visual);
+        var found=query.Invoke(null,new object?[] { root,name,null });
+        if(found is null || Visible(found)) return found;
+        // Q may find a cached, hidden panel first. Walk lazily and prune matching hidden panels.
+        return Elements(root,e=>Get(e,"name") as string!=name || Visible(e))
+            .FirstOrDefault(e=>Get(e,"name") as string==name && Visible(e));
+    }
     internal static object EnumValue(Type type, string name) => type.IsEnum && Enum.IsDefined(type, name)
         ? Enum.Parse(type, name) : throw new InvalidOperationException("enum_signature_unavailable:" + name);
 }
