@@ -18,7 +18,7 @@ READY = 'Gemini API CLI 확인됨 · API 키·결제 권한은 생성 요청 시
 
 
 def validate_config(config):
-    if config.get('image_provider', 'codex') not in PROVIDERS:
+    if not isinstance(config.get('image_provider', 'codex'), str) or config.get('image_provider', 'codex') not in PROVIDERS:
         raise ValueError('이미지 생성 방식을 확인하세요.')
     for key in ('gemini_model', 'gemini_text_model'):
         value = config[key]
@@ -47,9 +47,11 @@ def status(executable, cwd):
     # read/return whoami output, API keys, CLI config or credential-store data.
     try:
         result = subprocess.run([executable, '--version'], cwd=str(cwd), shell=False,
-                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                text=True, encoding='utf-8', errors='replace',
                                 timeout=15, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0) if os.name == 'nt' else 0)
-        return 'gemini_ready' if result.returncode == 0 else 'gemini_unknown'
+        verified = re.search(r'\bgemini-api\b[^\n]*\bv?\d+\.\d+', result.stdout, re.IGNORECASE)
+        return 'gemini_ready' if result.returncode == 0 and verified else 'gemini_unknown'
     except (OSError, subprocess.TimeoutExpired):
         return 'gemini_unknown'
 
@@ -85,8 +87,22 @@ def read_name(path):
     reply = json.loads(path.read_text(encoding='utf-8-sig'))
     if not isinstance(reply, dict) or reply.get('status') != 'completed':
         raise ValueError('Gemini 영문 이름 응답이 완료되지 않았습니다.')
-    return ''.join(part['text'] for step in reply.get('steps', []) if step.get('type') == 'model_output'
-                   for part in step.get('content', []) if part.get('type') == 'text').strip()
+    steps = reply.get('steps')
+    if not isinstance(steps, list):
+        raise ValueError('Gemini 영문 이름 응답 구조를 확인하지 못했습니다.')
+    text = []
+    for step in steps:
+        if not isinstance(step, dict) or step.get('type') != 'model_output':
+            continue
+        content = step.get('content')
+        if not isinstance(content, list):
+            raise ValueError('Gemini 영문 이름 응답 구조를 확인하지 못했습니다.')
+        for part in content:
+            if isinstance(part, dict) and part.get('type') == 'text':
+                if not isinstance(part.get('text'), str):
+                    raise ValueError('Gemini 영문 이름 응답이 문자열이 아닙니다.')
+                text.append(part['text'])
+    return ''.join(text).strip()
 
 
 def run_image(executable, folder, config, prompt, options, row, *, execute, validate_image, validate_name,

@@ -56,6 +56,24 @@ class DiagnosticBundleTests(unittest.TestCase):
         self.assertIn("live_plugin_session_not_found", report["errors"])
         self.assertFalse((self.root / "state").exists())
 
+    def test_league_holds_export_registration_only_without_mutating_queue(self):
+        engine = Engine(self.config)
+        try:
+            with engine.db:
+                engine.db.execute('INSERT INTO league_holds VALUES (?,?,?,?,?)', ('123', json.dumps({
+                    'club_id': '20', 'from_club_id': '10', 'registered_team_id': 200,
+                    'name': 'SECRET_NAME', 'additional_instructions': 'SECRET_PROMPT'}),
+                    '2027/2028', 'scope-key', 1))
+        finally:
+            engine.close()
+        database = self.root / 'state' / 'queue.sqlite'
+        original = database.read_bytes()
+        report = self.export()
+        self.assertEqual(report['league_holds']['count'], 1)
+        self.assertEqual(report['league_holds']['recent'][0]['registration']['from_club_id'], '10')
+        self.assertNotIn('SECRET', self.output.read_text())
+        self.assertEqual(database.read_bytes(), original)
+
     def test_league_diagnostics_and_asset_roots_survive_read_only_export(self):
         self.config.update({key: str(self.root / key) for key in ("portraits_dir", "kits_dir", "graphics_root")})
         status = {"requested": True, "resolved": [], "error_code": "club_references_not_found",

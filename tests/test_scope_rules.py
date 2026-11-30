@@ -140,7 +140,7 @@ class LeagueCatalogTests(unittest.TestCase):
                 self.assertEqual(status["error_code"], code)
                 self.assertEqual(status["resolved"], [])
                 self.assertNotIn("일정 생성 후", status["error"])
-                self.assertIn("자동으로 다시 감지되지 않습니다", status["error"])
+                self.assertIn("이적은 보관", status["error"])
                 self.assertTrue(all(not club["league_ids"] for club in catalog))
                 self.assertEqual(status["leagues"]["11"]["unmatched_club_refs"], 2 if not clubs else 0)
 

@@ -3,7 +3,16 @@ from __future__ import annotations
 
 from datetime import date
 
-from scope_rules import LEAGUES
+from scope_rules import LEAGUES, needs_leagues
+
+
+def unresolved_for(config, status):
+    """Missing evidence for this preset, not proof of absent league schedules."""
+    if not needs_leagues(config) or not isinstance(status, dict) or not status.get('requested'):
+        return set()
+    preset = config['scope_rules']['preset']
+    required = set(LEAGUES.values()) if preset == 'top5' else {LEAGUES[preset]}
+    return required if status.get('error') else required - set(status.get('resolved', []))
 
 
 def read_catalog(save, clubs, game_date, include_leagues=False):
@@ -66,7 +75,7 @@ def read_catalog(save, clubs, game_date, include_leagues=False):
                 "club_references_not_found")
             status["error"] = ("연결한 세이브에서 현재 시즌의 5대 리그 참가 구단을 확인하지 못했습니다. "
                                "연결할 세이브 파일을 확인하거나 구단 직접 설정을 사용하세요. "
-                               "리그 범위를 확인하지 못해 제외된 이적은 자동으로 다시 감지되지 않습니다.")
+                               "범위 확인이 필요한 이적은 보관하고 리그 정보가 확인되면 다시 점검합니다.")
     except Exception as exc:
         status["error_code"] = "read_failed"
         status["error"] = "리그 참가 구단 읽기 실패: " + str(exc)

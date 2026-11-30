@@ -165,13 +165,27 @@ class GeminiAuthTests(unittest.TestCase):
                 gemini_cli.resolve_executable('gemini-api', temp)
 
     def test_status_is_installation_only_and_cannot_leak_credentials(self):
-        with patch('gemini_cli.subprocess.run', return_value=SimpleNamespace(returncode=0)) as run:
+        with patch('gemini_cli.subprocess.run', return_value=SimpleNamespace(returncode=0, stdout='gemini-api version v0.5.0')) as run:
             self.assertEqual(gemini_cli.status('gemini-api', '.'), 'gemini_ready')
             self.assertEqual(run.call_args.args[0], ['gemini-api', '--version'])
-            self.assertEqual(run.call_args.kwargs['stdout'], subprocess.DEVNULL)
+            self.assertEqual(run.call_args.kwargs['stdout'], subprocess.PIPE)
             self.assertFalse(run.call_args.kwargs['shell'])
         with patch('gemini_cli.subprocess.run', side_effect=OSError('SECRET')):
             self.assertEqual(gemini_cli.status('gemini-api', '.'), 'gemini_unknown')
+
+    def test_successful_version_of_another_program_is_not_a_gemini_connection(self):
+        with patch('gemini_cli.subprocess.run', return_value=SimpleNamespace(returncode=0, stdout='Python 3.12.14')):
+            self.assertEqual(gemini_cli.status('python', '.'), 'gemini_unknown')
+
+    def test_malformed_name_content_has_a_clear_failure_instead_of_a_type_error(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'reply.json'
+            for steps in (None, 'bad', [{'type': 'model_output', 'content': None}],
+                          [{'type': 'model_output', 'content': [{'type': 'text', 'text': 42}]}]):
+                with self.subTest(steps=steps):
+                    path.write_text(json.dumps({'status': 'completed', 'steps': steps}))
+                    with self.assertRaises(ValueError):
+                        gemini_cli.read_name(path)
 
     def test_configure_uses_cli_owned_interactive_credential_storage(self):
         process = Mock(returncode=0)

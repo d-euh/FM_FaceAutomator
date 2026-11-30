@@ -593,7 +593,7 @@ class App:
             sample = BytesIO()
             Image.new("RGB", (350, 350), (90, 95, 110)).save(sample, format="PNG")
             sample.seek(0)
-            data = render_gunzo(sample, "BRUNO FERNANDES", self.vars["name_font_path"].get(), **settings)
+            data = render_gunzo(sample, "PLAYER NAME", self.vars["name_font_path"].get(), **settings)
             with Image.open(BytesIO(data)) as image:
                 self.name_preview_photo = ImageTk.PhotoImage(image.crop((0, 270, 350, 350)), master=self.window)
             self.name_preview.delete("all")
@@ -1817,7 +1817,14 @@ def main():
             import ctypes
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("d_euh.FMFaceAutomator")
         window = tk.Tk()
-        App(window, args.config)
+        try:
+            App(window, args.config)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            messagebox.showerror('프로그램 시작 실패',
+                f'프로그램을 시작하지 못했습니다.\n설정 파일: {args.config}\n\n{exc}\n\n기존 설정·작업 기록을 자동 삭제하거나 초기화하지 않습니다.',
+                parent=window)
+            window.destroy()
+            return
         window.mainloop()
 
 

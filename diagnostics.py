@@ -87,6 +87,15 @@ def export_bundle(destination, *, config_path=None, config=None, root=None, brid
                 with sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True, timeout=2) as db:
                     db.row_factory = sqlite3.Row
                     report["workspace"] = dict(db.execute("SELECT key,value FROM meta WHERE key IN ('live_refresh_pending','live_refresh_status','live_refresh_session','live_refresh_last_result','source_stamp','detection_summary','squad_status','league_status','catalog_key','catalog_updated','game_date')"))
+                    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='league_holds'").fetchone():
+                        report['league_holds'] = {'count': db.execute('SELECT count(*) FROM league_holds').fetchone()[0], 'recent': []}
+                        for held in db.execute('SELECT player_id,season,created,data FROM league_holds ORDER BY created DESC LIMIT 20'):
+                            item = {key: held[key] for key in ('player_id', 'season', 'created')}
+                            try:
+                                item['registration'] = squad_record(held['data'])
+                            except (ValueError, TypeError):
+                                item['read_error'] = 'invalid_event'
+                            report['league_holds']['recent'].append(item)
                     for job in db.execute("SELECT id,player_id,data,status,note,created,started,artifact FROM jobs ORDER BY id DESC LIMIT 30"):
                         item = {key: job[key] for key in ("id", "player_id", "status", "note", "created", "started")}
                         try:

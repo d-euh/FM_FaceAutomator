@@ -9,6 +9,7 @@ from importlib.metadata import version as package_version
 import json
 import os
 from pathlib import Path
+from pathlib import PureWindowsPath
 import re
 import shutil
 import sqlite3
@@ -30,7 +31,7 @@ from squad_types import GameWait, TeamReadPending, snapshot_key
 import save_teams
 import live_refresh
 import gemini_cli
-from league_catalog import read_catalog
+from league_catalog import read_catalog, unresolved_for
 from workspaces import select_workspace, source_key
 from generation import GenerationCancelled, run_codex
 from transfer_types import TRANSFER_TYPES, classify_transfer
@@ -129,8 +130,20 @@ def write_atomic(path, data):
 def load_config(path):
     path = Path(path).resolve()
     saved = read_json(path)
+    if not isinstance(saved, dict):
+        raise ValueError('설정 파일의 최상위 값은 JSON 객체여야 합니다. 기존 설정 파일을 확인하세요.')
     config = DEFAULTS | saved
+    for key in ('source', 'state_dir', 'portraits_dir', 'kits_dir', 'pack_dir', 'name_font_path', 'graphics_root'):
+        if not isinstance(config[key], str):
+            raise ValueError(f'{key}: 파일·폴더 경로는 문자열이어야 합니다.')
     gemini_cli.validate_config(config)
+    for key in ('codex', 'gemini'):
+        if not isinstance(config[key], str):
+            raise ValueError(f'{key}: CLI 실행 파일 경로는 문자열이어야 합니다.')
+        value = config[key].strip().strip('"') or DEFAULTS[key]
+        if ('/' in value or '\\' in value) and not PureWindowsPath(value).is_absolute():
+            value = str((path.parent / Path(value).expanduser()).resolve())
+        config[key] = value
     if not isinstance(config["live_refresh_enabled"], bool):
         raise ValueError("실시간 게임 갱신 설정은 true/false여야 합니다.")
     old_system_fonts = {"malgunbd.ttf", "malgun.ttf", "notosanscjk-bold.ttc", "notosanscjk-regular.ttc", "applesdgothicneo.ttc", "dejavusans-bold.ttf"}
@@ -374,6 +387,10 @@ def detection_messages(summary):
     league_status = summary.get("league_status", {})
     if league_status.get("error"):
         messages.append(league_status["error"])
+    if summary.get('league_held') or summary.get('league_resumed'):
+        messages.append(f"리그 정보 대기 {summary.get('league_held', 0)}명 · 확인 후 대기열 추가 {summary.get('league_resumed', 0)}명")
+    if summary.get('league_holds_expired'):
+        messages.append(f"보관한 이적 {summary['league_holds_expired']}명 자동 재개 제외 · 소속·범위·시즌 변경 또는 후속 요청 확인")
     squad_status = summary.get('squad_status') or {}
     if isinstance(squad_status, dict) and squad_status.get('error'):
         messages.append(squad_status['error'])
@@ -514,6 +531,9 @@ class Engine:
           CREATE TABLE IF NOT EXISTS paid_results(job_id INTEGER PRIMARY KEY, folder TEXT NOT NULL, options TEXT NOT NULL);
           CREATE TABLE IF NOT EXISTS queue_hidden(job_id INTEGER PRIMARY KEY);
           CREATE TABLE IF NOT EXISTS save_squads(team_id INTEGER PRIMARY KEY, club_id TEXT NOT NULL, data TEXT NOT NULL);
+          CREATE TABLE IF NOT EXISTS league_holds(player_id TEXT PRIMARY KEY, data TEXT NOT NULL,
+            season TEXT NOT NULL, scope_key TEXT NOT NULL, created REAL NOT NULL);
+          CREATE INDEX IF NOT EXISTS jobs_player_created ON jobs(player_id, created);
         """)
         original = self.meta("source")
         if original and source_key(original) != source_key(config["source"]):
@@ -669,6 +689,63 @@ class Engine:
             "INSERT OR IGNORE INTO queue_hidden SELECT id FROM jobs WHERE status='applied' "
             "AND NOT EXISTS (SELECT 1 FROM job_custom WHERE job_id=jobs.id AND editing=1)")
 
+    def league_scope_key(self):
+        fields = ('scope_rules', 'player_ids', 'exclude_player_ids', 'max_age')
+        return hashlib.sha256(json.dumps({k: self.c.get(k) for k in fields}, sort_keys=True).encode()).hexdigest()
+
+    def uncertain_league_event(self, event, status, managed):
+        if not unresolved_for(self.c, status):
+            return False
+        # Reuse age, transfer-type, direction and squad exclusions. Only the
+        # unavailable league membership is widened; known exclusions stay out.
+        probe = self.c | {'scope_rules': self.c['scope_rules'] | {'preset': 'all'}}
+        return in_scope(event, probe, managed)
+
+    def resume_league_holds(self, status, clubs, now, new_jobs, summary):
+        """Resolve only unchanged-person/club events in their original season/scope.
+
+        Never infer an old season's memberships from a newer season, replay an
+        intermediate transfer, or buy another result after a manual request.
+        """
+        resumed = expired = 0
+        managed = json.loads(self.meta('managed') or '[]')
+        key = self.league_scope_key()
+        for hold in self.db.execute('SELECT * FROM league_holds ORDER BY created,player_id').fetchall():
+            event = json.loads(hold['data'])
+            found = self.db.execute('SELECT data FROM people WHERE id=?', (hold['player_id'],)).fetchone()
+            actual = json.loads(found[0]) if found else None
+            obsolete = (hold['scope_key'] != key or actual is None or
+                        (actual['identity'], actual['club_id']) != (event['identity'], event['club_id']))
+            season = status.get('season', '')
+            obsolete = obsolete or bool(season and season != hold['season'])
+            if self.db.execute('SELECT 1 FROM jobs WHERE player_id=? AND created>=? LIMIT 1',
+                               (hold['player_id'], hold['created'])).fetchone():
+                obsolete = True
+            if obsolete:
+                expired += 1
+            elif (not status.get('requested') or unresolved_for(self.c, status)
+                  or not season or season != hold['season']):
+                continue
+            else:
+                event.update(actual)
+                if not event.get('from_league_ids'):
+                    event['from_league_ids'] = clubs.get(event.get('from_club_id'), {}).get('league_ids', [])
+                if self.scope(event):
+                    cursor = self.db.execute("INSERT INTO jobs(player_id,data,status,created) VALUES (?,?,'pending',?)",
+                                             (event['id'], json.dumps(event, ensure_ascii=False), now))
+                    sides = scope_rules.matching_sides(event, self.c, managed)
+                    priority = ('incoming' in sides and event['club_id'] in managed or
+                                'outgoing' in sides and event.get('from_club_id') in managed)
+                    new_jobs.append((cursor.lastrowid, priority))
+                    resumed += 1
+                else:
+                    summary['filtered'] += 1
+            self.db.execute('DELETE FROM league_holds WHERE player_id=?', (hold['player_id'],))
+        summary['league_resumed'] = resumed
+        summary['league_holds_expired'] = expired
+        summary['league_held'] = self.db.execute('SELECT count(*) FROM league_holds').fetchone()[0]
+        return resumed
+
     def ingest(self, snapshot, now=None):
         now = time.time() if now is None else now
         date = snapshot.get("game_date", "")
@@ -682,7 +759,9 @@ class Engine:
                    "players": len(snapshot["players"]), "club_changes": 0, "filtered": 0,
                    "queued": 0, "tracked": [], "changes": [], "missing_player_ids": [],
                    "managed_club_ids": snapshot.get("managed_club_ids", [])}
-        summary["league_status"] = snapshot.get("league_status", {})
+        summary["league_status"] = snapshot.get("league_status") or {}
+        if not isinstance(summary['league_status'], dict):
+            raise ValueError('리그 조회 정보는 JSON 객체여야 합니다. 선수 기준은 갱신하지 않았습니다.')
         status = snapshot.get('squad_status') or {}
         summary['squad_status'] = dict(status) if isinstance(status, dict) and Path(self.c['source']).suffix.lower() == '.fm' else {}
         requested = set(self.c["player_ids"])
@@ -760,6 +839,7 @@ class Engine:
                 reason = scope_reason(event, self.c, snapshot.get("managed_club_ids", []))
                 outcome = "소속 변화 없음" if before else "최초 기준 기록"
                 if changed or added:
+                    self.db.execute('DELETE FROM league_holds WHERE player_id=?', (row['id'],))
                     self.db.execute("UPDATE jobs SET status='superseded', note='새 소속팀/인물 정보 감지' WHERE player_id=? AND status IN ('pending','blocked','generated','running','apply_failed')", (row["id"],))
                     if self.scope(event):
                         cursor = self.db.execute("INSERT INTO jobs(player_id,data,status,created) VALUES (?,?,'pending',?)", (row["id"], json.dumps(event, ensure_ascii=False), now))
@@ -770,6 +850,11 @@ class Engine:
                         new_jobs.append((cursor.lastrowid, priority))
                         count += 1
                         outcome = "생성 대기열 추가"
+                    elif self.uncertain_league_event(event, summary['league_status'], snapshot.get('managed_club_ids', [])):
+                        self.db.execute('INSERT OR REPLACE INTO league_holds VALUES (?,?,?,?,?)',
+                            (row['id'], json.dumps(event, ensure_ascii=False), summary['league_status'].get('season', ''),
+                             self.league_scope_key(), now))
+                        outcome = '리그 정보 확인 대기 · 이적 기록 보관'
                     else:
                         summary["filtered"] += int(not ignored_departure)
                         outcome = "생성 제외: " + reason
@@ -805,6 +890,7 @@ class Engine:
             else:
                 status = {}
             self.setmeta('squad_status', json.dumps(status, ensure_ascii=False))
+            count += self.resume_league_holds(summary['league_status'], clubs, now, new_jobs, summary)
             self.finish_new_jobs(new_jobs)
             if "source_stamp" in snapshot:
                 self.setmeta("source_stamp", json.dumps(snapshot["source_stamp"]))
@@ -1100,12 +1186,13 @@ class Engine:
                 current = request_options(self.c, row, self.job_options(job_id))
                 if reply.get('status') != 'generated':
                     continue
-                if any(saved.get(key) != current.get(key) for key in ('original_name', 'general', 'personal')):
+                if any(saved.get(key) != current.get(key) for key in ('general', 'personal')):
                     continue
                 if not self.paid_kit_matches(row):
                     continue
-                name = saved.get('display_name') or reply.get('english_name', '').strip()
-                if not latin_name(name) or (current['display_name'] and current['display_name'] != name):
+                returned_name = reply.get('english_name')
+                name = current['display_name'] or saved.get('display_name') or (returned_name.strip() if isinstance(returned_name, str) else '')
+                if not latin_name(name):
                     continue
                 validate_png(folder / 'portrait.png', final=False)
                 if row.get('face_reference') == 'web':
@@ -1151,7 +1238,7 @@ class Engine:
             return
         row, saved = json.loads(job['data']), json.loads(paid['options'])
         current = request_options(self.c, row, self.job_options(job['id']))
-        if any(saved.get(key) != current.get(key) for key in ('original_name', 'general', 'personal')):
+        if any(saved.get(key) != current.get(key) for key in ('general', 'personal')):
             self.update(job['id'], 'failed', '합성 지시가 바뀌었습니다. 보관된 결과는 유지하며 새 합성은 수동 재시도하세요.')
             raise ValueError('합성 지시 변경 · 기존 원본 재사용 불가')
         rendering = portrait_player(row)
@@ -1512,19 +1599,23 @@ class Engine:
         row['image_provider'] = provider
         with self.db:
             self.db.execute("UPDATE jobs SET data=? WHERE id=?", (json.dumps(row, ensure_ascii=False), jid))
-        folder.mkdir(parents=True)
-        if face_png is not None:
-            write_atomic(folder / "original.png", face_png)
-        if kit_png is not None:
-            write_atomic(folder / "kit.png", kit_png)
-        schema = {"type": "object", "additionalProperties": False,
-                  "properties": {"status": {"type": "string", "enum": ["generated", "unavailable"]}, "reason": {"type": "string"}, "english_name": {"type": "string"}},
-                  "required": ["status", "reason", "english_name"]}
-        if provider == 'codex':
-            write_atomic(folder / "schema.json", json.dumps(schema).encode())
-        prompt = build_prompt(self.c, portrait_player(row), options)
-        write_atomic(folder / "request.json", json.dumps(options, ensure_ascii=False, indent=2).encode("utf-8"))
-        write_atomic(folder / "prompt.txt", prompt.encode("utf-8"))
+        try:
+            folder.mkdir(parents=True)
+            if face_png is not None:
+                write_atomic(folder / "original.png", face_png)
+            if kit_png is not None:
+                write_atomic(folder / "kit.png", kit_png)
+            schema = {"type": "object", "additionalProperties": False,
+                      "properties": {"status": {"type": "string", "enum": ["generated", "unavailable"]}, "reason": {"type": "string"}, "english_name": {"type": "string"}},
+                      "required": ["status", "reason", "english_name"]}
+            if provider == 'codex':
+                write_atomic(folder / "schema.json", json.dumps(schema).encode())
+            prompt = build_prompt(self.c, portrait_player(row), options)
+            write_atomic(folder / "request.json", json.dumps(options, ensure_ascii=False, indent=2).encode("utf-8"))
+            write_atomic(folder / "prompt.txt", prompt.encode("utf-8"))
+        except OSError as exc:
+            self.block_preflight(jid, row, f'작업 파일 준비 실패 · {folder} · 권한·저장 공간·파일 잠금을 확인하세요: {exc}')
+            return True
         cmd = None
         if provider == 'codex':
             cmd = [executable, "--ask-for-approval", "never"]
@@ -1584,8 +1675,13 @@ class Engine:
             if current != 'running':
                 return True  # Preserve superseded/deleted state even for an unavailable reply.
             reply = read_json(folder / "reply.json")
+            if not isinstance(reply, dict):
+                raise ValueError(f'{label} 응답 형식 오류 · reply.json을 확인하세요.')
             if reply.get("status") != "generated":
-                self.update(jid, "blocked", str(reply.get("reason", "이미지 생성 도구 사용 불가")))
+                note = str(reply.get('reason', '이미지 생성 도구 사용 불가'))
+                if re.search(r'read[ -]only|읽기\s*전용', note, re.IGNORECASE):
+                    note = f'AI가 읽기 전용으로 보고했습니다 · 실제 폴더 권한은 미확인 · 작업 로그를 확인하세요. {note}'
+                self.update(jid, "blocked", note)
                 return True
             if portrait is None:
                 try:
@@ -1599,7 +1695,8 @@ class Engine:
                 except (OSError, ValueError, KeyError, TypeError) as exc:
                     self.update(jid, 'blocked', '2026/27 유니폼 검색 검증 실패 · ' + str(exc))
                     return True
-            display_name = options["display_name"] or reply.get("english_name", "").strip()
+            returned_name = reply.get('english_name')
+            display_name = options["display_name"] or (returned_name.strip() if isinstance(returned_name, str) else '')
             if not latin_name(display_name):
                 raise ValueError("영문 선수 이름을 확인하지 못했습니다. 선수별 영문 표시 이름을 지정하세요.")
             options["display_name"] = display_name
