@@ -17,7 +17,7 @@ from live_refresh import PROFILES, read_json, write_json
 
 KIND = 'fm_newgen_appearance_diagnostic'
 PLUGIN = 'FMNewgenDiagnostics'
-PLUGIN_VERSION = '0.1.1'
+PLUGIN_VERSION = '0.1.2'
 
 
 def install(game, bundle):

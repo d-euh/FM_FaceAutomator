@@ -26,7 +26,11 @@ class QueueSelectionTests(unittest.TestCase):
         self.addCleanup(self.cancel_callbacks)
         self.app.config = self.fixture.c
         self.app.tabs.select(self.app.jobs_tab)
-        self.app.refresh_queue(self.engine.dashboard_state())
+        state = self.engine.dashboard_state()
+        self.app.refresh_queue(state)
+        # Initialize both halves of a dashboard reply before injecting test selections.
+        # Otherwise the first catalog reply can overwrite the synthetic manual catalog.
+        self.app.update_dashboard(state)
         self.root.update()
 
     def cancel_callbacks(self):

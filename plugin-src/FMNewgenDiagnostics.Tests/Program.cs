@@ -27,12 +27,22 @@ Check(Api.Elements(root).First(e=>Api.Get(e,"name") as string=="ReportHeader")==
 Check(FakeElement.HierarchyReads==1,"finding a header must not read its descendants or the unrelated tail");
 try { Api.Elements(root).Count();throw new Exception("traversal limit must remain"); }
 catch(InvalidOperationException e) { Check(e.Message=="ui_tree_limit","preserve the bounded fallback traversal"); }
-var hidden=new FakeElement { name="ReportHeader",Shown=false };hidden.Children.Add(tail);
-root.Children.Clear();root.Children.Add(hidden);root.Children.Add(header);
+// Exercise Named itself: Q finds a hidden cached panel and the visible panel follows >12000 unrelated nodes.
+var queryRoot=new UnityEngine.UIElements.VisualElement();
+var hidden=new UnityEngine.UIElements.VisualElement { name="ReportHeader",Shown=false };
+var visible=new UnityEngine.UIElements.VisualElement { name="ReportHeader" };
+queryRoot.Children.Add(hidden);queryRoot.Children.Add(tail);queryRoot.Children.Add(visible);
+queryRoot.NamedMatches.Add(hidden);queryRoot.NamedMatches.Add(visible);
 FakeElement.HierarchyReads=0;
-Check(Api.Elements(root,e=>Api.Get(e,"name") as string!="ReportHeader" || Api.Visible(e))
-    .First(e=>Api.Get(e,"name") as string=="ReportHeader" && Api.Visible(e))==header,"skip hidden cached headers");
-Check(FakeElement.HierarchyReads==1,"do not traverse descendants of a hidden cached header");
+Check(Api.Named(queryRoot,"ReportHeader",typeof(FakeQueries))==visible,"select a visible match after Q returns a hidden panel");
+Check(FakeQueries.Queries==1 && FakeElement.HierarchyReads==0,"query only matching names; never fall back to the full managed tree");
+FakeQueries.Queries=0;queryRoot.NamedMatches.Remove(hidden);
+Check(Api.Named(queryRoot,"ReportHeader",typeof(FakeQueries))==visible && FakeQueries.Queries==0,"retain visible Q fast path");
+Check(Api.Named(queryRoot,"Missing",typeof(FakeQueries)) is null,"missing named elements stay missing");
+queryRoot.NamedMatches.Insert(0,hidden);
+for(var i=0;i<127;i++) queryRoot.NamedMatches.Add(new() { name="ReportHeader" });
+try { Api.Named(queryRoot,"ReportHeader",typeof(FakeQueries));throw new Exception("named-match limit must remain"); }
+catch(InvalidOperationException e) { Check(e.Message=="ui_named_match_limit","bound named matches, not the total screen size"); }
 
 var pixels=new byte[16*16*4];
 for(var i=0;i<pixels.Length;i+=4) { pixels[i]=(byte)(i/(16*4)); pixels[i+3]=255; }
@@ -52,4 +62,4 @@ compressed.Position=0; using var zip=new ZLibStream(compressed,CompressionMode.D
 var rows=raw.ToArray();Check(rows.Length==16*(16*4+1),"PNG scanline length");
 Check(rows[0]==0 && rows[1]==15 && rows[15*65+1]==0,"bottom-up Unity pixels become top-down PNG");
 try { Png.Encode(2048,16,Array.Empty<byte>());throw new Exception("size must fail"); } catch(ArgumentException) { }
-Console.WriteLine("Newgen identity/expiry, lazy/pruned UI traversal with 13000 unrelated nodes, fail-fast policy and PNG checks passed.");
+Console.WriteLine("Newgen identity/expiry, actual named-selector hidden-first/13000-node regression, bounds, fail-fast policy and PNG checks passed.");

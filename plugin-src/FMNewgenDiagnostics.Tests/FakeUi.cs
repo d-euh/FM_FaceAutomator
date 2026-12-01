@@ -7,7 +7,7 @@ namespace Il2CppInterop.Runtime.InteropTypes
 {
     public class Il2CppObjectBase { public T? TryCast<T>() where T:class=>this as T; }
 }
-public sealed class FakeElement
+public class FakeElement
 {
     public static int HierarchyReads;
     public string name { get; init; }="";
@@ -21,4 +21,19 @@ public sealed class FakeHierarchy(FakeElement element)
 {
     public int childCount=>element.Children.Count;
     public FakeElement ElementAt(int index)=>element.Children[index];
+}
+namespace UnityEngine.UIElements
+{
+    public sealed class VisualElement:FakeElement { public List<VisualElement> NamedMatches { get; }=new(); }
+    public readonly struct UQueryBuilder<T>(List<T> values)
+    { public List<T> ToList()=>values.ToList(); }
+}
+public static class FakeQueries
+{
+    public static int Queries;
+    public static UnityEngine.UIElements.VisualElement? Q(UnityEngine.UIElements.VisualElement root,string name,string? className)
+        =>root.NamedMatches.FirstOrDefault(e=>e.name==name);
+    public static UnityEngine.UIElements.UQueryBuilder<UnityEngine.UIElements.VisualElement> Query(
+        UnityEngine.UIElements.VisualElement root,string name,string? className)
+    { Queries++;return new(root.NamedMatches.Where(e=>e.name==name).ToList()); }
 }

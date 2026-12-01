@@ -1,11 +1,11 @@
-# 생성선수 외형 진단 · DLL 0.1.1
+# 생성선수 외형 진단 · DLL 0.1.2
 
-제품 앱 1.0.3에 포함된 **요청 시에만 동작하는 별도 진단 플러그인**이다. 기존 FMFaceRefresh.dll 0.2.4는 변경하지 않는다.
+제품 앱 1.0.4에 포함된 **요청 시에만 동작하는 별도 진단 플러그인**이다. 기존 FMFaceRefresh.dll 0.2.4는 변경하지 않는다.
 자동 얼굴 생성 기능은 아직 연결하지 않았다. 게임에 등록된 원값과 기본 3D 얼굴을 대조하기 위한 첫 실게임 검증 단계다.
 
-0.1.1은 실제 진단의 `request_expired:ui_tree_limit`를 수정한다. 전체 화면 요소 목록을 만들지 않고 Unity의 이름 조회로
-필요한 요소를 먼저 찾으며 보조 순회는 찾는 즉시 멈춘다. 숨겨진 같은 이름의 패널 내부도 생략한다.
-기존 0.1.0을 설치했다면 게임을 종료하고 아래 설치 단계를 다시 실행한다. 기존 새로고침 DLL 재설치는 필요 없다.
+0.1.2는 숨긴 첫 요소 때문에 0.1.1에도 남아 있던 `ui_tree_limit` 경로를 수정한다. Unity의 Q가 숨긴 요소를 반환하면
+Query().ToList()로 이름이 같은 요소만 조회하고 현재 표시된 것을 선택한다. 이름 검색에서는 전체 UI 수동 순회로 돌아가지 않는다.
+기존 0.1.0/0.1.1을 설치했다면 게임을 종료하고 아래 설치 단계를 다시 실행한다. 기존 새로고침 DLL 재설치는 필요 없다.
 
 ## 사용자 테스트
 
@@ -40,12 +40,15 @@
   렌더 타깃과 활성 상태를 복원하며 읽기 그룹을 Dispose한다. 그룹 정리가 불확실하면 재진단을 막고 게임 재시작을 요구한다.
 - 외형 정보와 이미지가 함께 확보되어야 `captured`다. 일부만 확보되면 `partial`이며, 이는 실게임 외형 일치 검증 완료를 뜻하지 않는다.
 - 메모리 오프셋을 추측하지 않는다. 정확한 런타임 서명을 확인하고 맞지 않으면 진단 오류를 남긴다.
+- 이름 조회 후보는 128개로 제한하며 검색 단계/일치 개수를 ui_search에 남긴다. 이는 전체 화면 요소 수 제한이 아니다.
 - 최초 진단으로 사용자 Windows에서 실제 조회·텍스처 추출이 되는지 확인해야 한다. Linux 빌드/모의 파일 통신 성공을 실게임 성공으로 취급하지 않는다.
 
 소스는 `plugin-src/FMNewgenDiagnostics/`, 기존 숫자/스키마 디코더는 소스 링크로 재사용한다.
 과거 FMTeamBindings.dll을 설치하거나 앱의 팀 분류에 다시 연결하지 않는다.
 외부 참고: [RegenerateFM의 게임 외형 조회](https://github.com/robdmac/RegenerateFM/blob/main/src/RegenerateFM.FM26/Ethnicity.cs),
 [기본 얼굴 추출 경로](https://github.com/robdmac/RegenerateFM/blob/main/src/RegenerateFM.FM26/Generation.cs).
+[Unity의 ToList API](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/UIElements.UQueryBuilder_1.ToList.html)는
+선택 규칙에 맞는 요소 목록을 반환한다. 실제 게임 래퍼의 서명·반환 형식도 호출 전에 별도로 검사한다.
 다른 프로젝트 코드를 복사하거나 해당 프로그램과 연결하지 않았다.
 
 개발자 빌드:

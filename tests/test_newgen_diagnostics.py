@@ -99,10 +99,12 @@ class NewgenDiagnosticsTests(unittest.TestCase):
         self.assertFalse((self.bridge / 'requests').exists())
 
     def test_old_diagnostic_dll_requires_reinstallation_without_sending_request(self):
-        write_json(self.directory / 'status.json', dict(self.status, plugin_version='0.1.0'))
-        with self.assertRaisesRegex(ValueError, 'install_newgen_diagnostics.bat'):
-            diag.capture(2000000010, self.root / 'export', root=self.bridge, clock=lambda: 100)
-        self.assertFalse((self.bridge / 'requests').exists())
+        for version in ('0.1.0', '0.1.1'):
+            with self.subTest(version=version):
+                write_json(self.directory / 'status.json', dict(self.status, plugin_version=version))
+                with self.assertRaisesRegex(ValueError, 'install_newgen_diagnostics.bat'):
+                    diag.capture(2000000010, self.root / 'export', root=self.bridge, clock=lambda: 100)
+                self.assertFalse((self.bridge / 'requests').exists())
 
     def test_installer_preserves_refresh_and_refuses_running_game_or_bad_checksum(self):
         game, bundle = self.root / 'game', self.root / 'bundle'
