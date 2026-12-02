@@ -63,25 +63,52 @@ internal static class Api
         var rect=Get(element,"worldBound")!;
         return Convert.ToSingle(Get(rect,"width"))>0 && Convert.ToSingle(Get(rect,"height"))>0;
     }
+    internal static object Identity(object element)=>element is Il2CppObjectBase native ? native.Pointer : element;
+    internal static string ImageVisibility(object image)
+    {
+        if(!Visible(image)) return "image_has_no_bounds";
+        if(Get(image,"panel") is null) return "image_detached";
+        if(Get(image,"visible") is not bool visible) throw new InvalidOperationException("unexpected_ui_visibility_type");
+        if(!visible) return "image_visibility_hidden";
+        var seen=new HashSet<object>();
+        for(object? current=image;current is not null;current=Get(current,"parent"))
+        {
+            if(!seen.Add(Identity(current)) || seen.Count>128) throw new InvalidOperationException("ui_parent_limit");
+            var style=Get(current,"resolvedStyle") ?? throw new InvalidOperationException("ui_style_missing");
+            var display=Get(style,"display") ?? throw new InvalidOperationException("ui_display_missing");
+            if(!display.GetType().IsEnum || display.GetType().FullName!="UnityEngine.UIElements.DisplayStyle")
+                throw new InvalidOperationException("unexpected_ui_display_type");
+            var name=Enum.GetName(display.GetType(),display) ?? throw new InvalidOperationException("unknown_ui_display");
+            if(name=="None") return "ancestor_display_none";
+        }
+        return "displayed";
+    }
     private static readonly Queue<object> searchTrace=new();
     internal static void ResetSearchTrace()=>searchTrace.Clear();
     internal static object[] SearchTrace()=>searchTrace.ToArray();
-    private static void Search(string name,string mode,int? count=null,int? visible=null)
+    private static object Bounds(object element)
+    {
+        var rect=Get(element,"worldBound")!;
+        float? Dimension(string name) { var n=Convert.ToSingle(Get(rect,name));return float.IsFinite(n)?n:null; }
+        return new { width=Dimension("width"),height=Dimension("height") };
+    }
+    private static void Search(string name,string mode,int? count=null,int? visible=null,object[]? boxes=null)
     {
         if(searchTrace.Count==24) searchTrace.Dequeue();
-        searchTrace.Enqueue(new { name,mode,matches=count,visible_matches=visible });
+        searchTrace.Enqueue(new { name,mode,matches=count,nonzero_bounds_matches=visible,boxes });
     }
-    internal static object? Named(object root,string name)=>Named(root,name,Type("UnityEngine.UIElements.UQueryExtensions"));
-    // The overload also exercises the actual selection path with signature-compatible managed test doubles.
-    internal static object? Named(object root,string name,Type queryApi)
+    internal static void ObserveImage(object image,bool requested,string visibility)
+    {
+        var rect=Get(image,"worldBound")!;
+        float? Dimension(string name) { var n=Convert.ToSingle(Get(rect,name));return float.IsFinite(n)?n:null; }
+        if(searchTrace.Count==24) searchTrace.Dequeue();
+        searchTrace.Enqueue(new { name="PersonImage",mode="profile_candidate",requested_id_matches=requested,
+            visibility,width=Dimension("width"),height=Dimension("height") });
+    }
+    internal static IReadOnlyList<object> NamedAll(object root,string name,Type? queryApi=null)
     {
         const string visual="UnityEngine.UIElements.VisualElement";
-        Search(name,"Q");
-        var quick=Method(queryApi,"Q",true,visual,"System.String","System.String");
-        if(quick.ReturnType.FullName!=visual) throw new InvalidOperationException("unexpected_ui_query_return");
-        var found=quick.Invoke(null,new object?[] { root,name,null });
-        if(found is null || Visible(found)) { Search(name,"Q_complete",found is null ? 0 : 1,found is null ? 0 : 1);return found; }
-        // Hidden cached panels must never send us back through the full managed UI tree.
+        queryApi ??= Type("UnityEngine.UIElements.UQueryExtensions");
         Search(name,"Query_ToList");
         var query=Method(queryApi,"Query",true,visual,"System.String","System.String");
         if(!query.ReturnType.IsGenericType || query.ReturnType.GetGenericTypeDefinition().FullName!="UnityEngine.UIElements.UQueryBuilder`1"
@@ -96,15 +123,58 @@ internal static class Api
         var list=toList.Invoke(builder,null) ?? throw new InvalidOperationException("ui_query_list_missing");
         var size=(int)count.Invoke(list,null)!;
         if(size<0 || size>128) { Search(name,"named_match_limit",size);throw new InvalidOperationException("ui_named_match_limit"); }
-        object? selected=null;var visible=0;
+        var result=new List<object>();var visible=0;
         for(var i=0;i<size;i++)
         {
             var candidate=item.Invoke(list,new object[] { i });
-            if(candidate is null || !Visible(candidate)) continue;
-            selected ??= candidate;visible++;
+            if(candidate is null) continue;
+            result.Add(candidate);if(Visible(candidate)) visible++;
         }
-        Search(name,"Query_complete",size,visible);return selected;
+        Search(name,"Query_complete",size,visible,result.Take(4).Select(Bounds).ToArray());return result;
     }
     internal static object EnumValue(Type type, string name) => type.IsEnum && Enum.IsDefined(type, name)
         ? Enum.Parse(type, name) : throw new InvalidOperationException("enum_signature_unavailable:" + name);
+}
+
+internal static class ScreenSelection
+{
+    internal static (object Header,object Image,string Address) Find(IEnumerable<object> roots,long expected,
+        Func<object,object?> castImage,Type? queryApi=null)
+    {
+        var selected=new List<(object Header,object Image,string Address)>();var seen=new HashSet<object>();
+        var headers=0;var pictures=0;var images=0;var displayed=0;var lookups=0;
+        IReadOnlyList<object> Named(object root,string name)
+        {
+            if(++lookups>128) throw new InvalidOperationException("ui_named_lookup_limit");
+            return Api.NamedAll(root,name,queryApi);
+        }
+        foreach(var root in roots.Take(3))
+        foreach(var header in Named(root,"ReportHeader"))
+        {
+            headers++;
+            foreach(var picture in Named(header,"PersonPicture"))
+            {
+                pictures++;
+                foreach(var raw in Named(picture,"PersonImage"))
+                {
+                    var image=castImage(raw);if(image is null || !seen.Add(Api.Identity(image))) continue;
+                    if(++images>128) throw new InvalidOperationException("ui_named_match_limit");
+                    var address=Api.Get(image,"m_imageAddressableID") as string;
+                    var requested=address is not null && RequestPolicy.MatchesPortrait(address,expected);
+                    var visibility=Api.ImageVisibility(image);Api.ObserveImage(image,requested,visibility);
+                    if(visibility!="displayed") continue;
+                    displayed++;
+                    if(requested) selected.Add((header,image,address!));
+                }
+            }
+        }
+        // Containers may use absolute children/display:contents and have no layout rectangle of their own.
+        // Only an attached, displayed portrait of the requested player establishes the screen candidate.
+        if(selected.Count==1) return selected[0];
+        if(headers==0 || selected.Count>1) throw new InvalidOperationException("open_one_full_player_overview");
+        if(pictures==0) throw new InvalidOperationException("person_picture_missing");
+        if(images==0) throw new InvalidOperationException("person_image_missing");
+        if(displayed==0) throw new InvalidOperationException("portrait_not_visible");
+        throw new InvalidOperationException("portrait_player_id_mismatch");
+    }
 }

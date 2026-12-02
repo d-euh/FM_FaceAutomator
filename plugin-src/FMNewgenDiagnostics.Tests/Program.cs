@@ -27,22 +27,51 @@ Check(Api.Elements(root).First(e=>Api.Get(e,"name") as string=="ReportHeader")==
 Check(FakeElement.HierarchyReads==1,"finding a header must not read its descendants or the unrelated tail");
 try { Api.Elements(root).Count();throw new Exception("traversal limit must remain"); }
 catch(InvalidOperationException e) { Check(e.Message=="ui_tree_limit","preserve the bounded fallback traversal"); }
-// Exercise Named itself: Q finds a hidden cached panel and the visible panel follows >12000 unrelated nodes.
+// Name lookup includes layoutless containers; it must never scan unrelated descendants.
 var queryRoot=new UnityEngine.UIElements.VisualElement();
 var hidden=new UnityEngine.UIElements.VisualElement { name="ReportHeader",Shown=false };
 var visible=new UnityEngine.UIElements.VisualElement { name="ReportHeader" };
 queryRoot.Children.Add(hidden);queryRoot.Children.Add(tail);queryRoot.Children.Add(visible);
 queryRoot.NamedMatches.Add(hidden);queryRoot.NamedMatches.Add(visible);
 FakeElement.HierarchyReads=0;
-Check(Api.Named(queryRoot,"ReportHeader",typeof(FakeQueries))==visible,"select a visible match after Q returns a hidden panel");
+Check(Api.NamedAll(queryRoot,"ReportHeader",typeof(FakeQueries)).Count==2,"include hidden and visible named containers");
 Check(FakeQueries.Queries==1 && FakeElement.HierarchyReads==0,"query only matching names; never fall back to the full managed tree");
-FakeQueries.Queries=0;queryRoot.NamedMatches.Remove(hidden);
-Check(Api.Named(queryRoot,"ReportHeader",typeof(FakeQueries))==visible && FakeQueries.Queries==0,"retain visible Q fast path");
-Check(Api.Named(queryRoot,"Missing",typeof(FakeQueries)) is null,"missing named elements stay missing");
-queryRoot.NamedMatches.Insert(0,hidden);
+Check(Api.NamedAll(queryRoot,"Missing",typeof(FakeQueries)).Count==0,"missing named elements stay missing");
 for(var i=0;i<127;i++) queryRoot.NamedMatches.Add(new() { name="ReportHeader" });
-try { Api.Named(queryRoot,"ReportHeader",typeof(FakeQueries));throw new Exception("named-match limit must remain"); }
+try { Api.NamedAll(queryRoot,"ReportHeader",typeof(FakeQueries));throw new Exception("named-match limit must remain"); }
 catch(InvalidOperationException e) { Check(e.Message=="ui_named_match_limit","bound named matches, not the total screen size"); }
+
+var document=new UnityEngine.UIElements.VisualElement();
+var layoutlessHeader=new UnityEngine.UIElements.VisualElement { name="ReportHeader",Width=0,Height=0,parent=document };
+var layoutlessPicture=new UnityEngine.UIElements.VisualElement { name="PersonPicture",Width=0,Height=0,parent=layoutlessHeader };
+var portrait=new UnityEngine.UIElements.VisualElement { name="PersonImage",Width=350,Height=350,parent=layoutlessPicture,m_imageAddressableID="newgen_2000000010" };
+document.NamedMatches.Add(layoutlessHeader);layoutlessHeader.NamedMatches.Add(layoutlessPicture);layoutlessPicture.NamedMatches.Add(portrait);
+Api.ResetSearchTrace();FakeElement.HierarchyReads=0;
+var selected=ScreenSelection.Find(new object[] { document },2000000010,e=>e,typeof(FakeQueries));
+Check(selected.Header==layoutlessHeader && selected.Image==portrait,"select the displayed requested portrait inside zero-area containers");
+Check(FakeElement.HierarchyReads==0,"screen selection must not walk the managed visual tree");
+layoutlessHeader.Display=UnityEngine.UIElements.DisplayStyle.None;
+try { ScreenSelection.Find(new object[] { document },2000000010,e=>e,typeof(FakeQueries));throw new Exception("hidden screen must fail"); }
+catch(InvalidOperationException e) { Check(e.Message=="portrait_not_visible","reject hidden ancestors even when the image retains a rectangle"); }
+layoutlessHeader.Display=UnityEngine.UIElements.DisplayStyle.Contents;
+Check(ScreenSelection.Find(new object[] { document },2000000010,e=>e,typeof(FakeQueries)).Image==portrait,"display:contents may have zero bounds");
+portrait.Shown=false;
+try { ScreenSelection.Find(new object[] { document },2000000010,e=>e,typeof(FakeQueries));throw new Exception("hidden image must fail"); }
+catch(InvalidOperationException e) { Check(e.Message=="portrait_not_visible","reject visibility:hidden while a rectangle is retained"); }
+portrait.Shown=true;
+portrait.panel=null;
+try { ScreenSelection.Find(new object[] { document },2000000010,e=>e,typeof(FakeQueries));throw new Exception("detached screen must fail"); }
+catch(InvalidOperationException e) { Check(e.Message=="portrait_not_visible","reject detached cached portraits"); }
+portrait.panel=new();portrait.m_imageAddressableID="newgen_2000000011";
+try { ScreenSelection.Find(new object[] { document },2000000010,e=>e,typeof(FakeQueries));throw new Exception("wrong identity must fail"); }
+catch(InvalidOperationException e) { Check(e.Message=="portrait_player_id_mismatch","keep the requested portrait identity guard"); }
+portrait.m_imageAddressableID="newgen_2000000010";
+Check(ScreenSelection.Find(new object[] { document,document },2000000010,e=>e,typeof(FakeQueries)).Image==portrait,"deduplicate a document alias by image identity");
+portrait.parent=portrait;
+try { ScreenSelection.Find(new object[] { document },2000000010,e=>e,typeof(FakeQueries));throw new Exception("parent cycle must fail"); }
+catch(InvalidOperationException e) { Check(e.Message=="ui_parent_limit","bound the parent visibility walk"); }
+portrait.parent=layoutlessPicture;
+Check(Api.SearchTrace().Length<=24,"bound metadata-only screen observations");
 
 var pixels=new byte[16*16*4];
 for(var i=0;i<pixels.Length;i+=4) { pixels[i]=(byte)(i/(16*4)); pixels[i+3]=255; }
@@ -62,4 +91,4 @@ compressed.Position=0; using var zip=new ZLibStream(compressed,CompressionMode.D
 var rows=raw.ToArray();Check(rows.Length==16*(16*4+1),"PNG scanline length");
 Check(rows[0]==0 && rows[1]==15 && rows[15*65+1]==0,"bottom-up Unity pixels become top-down PNG");
 try { Png.Encode(2048,16,Array.Empty<byte>());throw new Exception("size must fail"); } catch(ArgumentException) { }
-Console.WriteLine("Newgen identity/expiry, actual named-selector hidden-first/13000-node regression, bounds, fail-fast policy and PNG checks passed.");
+Console.WriteLine("Newgen identity/expiry, named lookup, actual layoutless-container screen selection, hidden/detached/wrong-ID guards, bounds and PNG checks passed.");

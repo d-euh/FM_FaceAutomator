@@ -99,7 +99,7 @@ class NewgenDiagnosticsTests(unittest.TestCase):
         self.assertFalse((self.bridge / 'requests').exists())
 
     def test_old_diagnostic_dll_requires_reinstallation_without_sending_request(self):
-        for version in ('0.1.0', '0.1.1'):
+        for version in ('0.1.0', '0.1.1', '0.1.2'):
             with self.subTest(version=version):
                 write_json(self.directory / 'status.json', dict(self.status, plugin_version=version))
                 with self.assertRaisesRegex(ValueError, 'install_newgen_diagnostics.bat'):

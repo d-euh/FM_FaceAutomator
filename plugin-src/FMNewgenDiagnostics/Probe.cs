@@ -21,28 +21,14 @@ internal sealed class Probe
     {
         var documents=Api.Objects(Api.Type("UnityEngine.UIElements.UIDocument"))
             .Where(d => Api.Get(d,"name") as string is "PanelManager" or "MainUIDocument").Take(3).ToArray();
-        var headers=new List<object>(); var seen=new HashSet<IntPtr>();
+        var roots=new List<object>();
         foreach(var document in documents)
         {
             var root=Api.Get(document,"rootVisualElement");
             if(root is null) continue;
-            var header=Api.Named(root,"ReportHeader");
-            if(header is not null)
-            {
-                var rect=Api.Get(header,"worldBound")!;
-                if(Convert.ToSingle(Api.Get(rect,"width"))>=800 && Convert.ToSingle(Api.Get(rect,"height"))>0
-                    && header is Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase native && seen.Add(native.Pointer)) headers.Add(header);
-            }
+            roots.Add(root);
         }
-        if(headers.Count!=1) throw new InvalidOperationException("open_one_full_player_overview");
-        var picture=Api.Named(headers[0],"PersonPicture") ?? throw new InvalidOperationException("person_picture_missing");
-        var image=Api.Cast(Api.Named(picture,"PersonImage"),Api.Type("SI.UI.Image"))
-            ?? throw new InvalidOperationException("person_image_missing");
-        var address=Api.Get(image,"m_imageAddressableID") as string
-            ?? throw new InvalidOperationException("portrait_address_not_string");
-        if(!RequestPolicy.MatchesPortrait(address,expected))
-            throw new InvalidOperationException(address.StartsWith("person_") ? "default_newgen_face_required" : "portrait_player_id_mismatch");
-        return(headers[0],image,address);
+        return ScreenSelection.Find(roots,expected,image=>Api.Cast(image,Api.Type("SI.UI.Image")));
     }
     private static object PersonKey(object header,object owner)
     {
